@@ -72,8 +72,8 @@
 
 		<div class="container">
 			<div class="slider"></div>
-			<p class="label" style="left: 1em;">sRGB</p>
-			<p class="label" style="right: 1em;">Display P3</p>
+			<p class="label" style="left: 1em;">Display P3 - Vanilla</p>
+			<p class="label" style="right: 1em;">Display P3 - EffectComposer</p>
 		</div>
 
 		<script type="importmap">
@@ -90,10 +90,16 @@
 			import * as THREE from 'three';
 
 			import { DisplayP3ColorSpace, DisplayP3ColorSpaceImpl, LinearDisplayP3ColorSpace, LinearDisplayP3ColorSpaceImpl } from 'three/addons/math/ColorSpaces.js';
+			import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+			import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+			import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+			import { GlitchPass } from 'three/addons/postprocessing/GlitchPass.js';
+			import { BloomPass } from 'three/addons/postprocessing/BloomPass.js';
+
 
 			import WebGL from 'three/addons/capabilities/WebGL.js';
 
-			let container, camera, renderer, loader;
+			let container, camera, renderer, loader, composer;
 			let sceneL, sceneR, textureL, textureR;
 
 			let sliderPos = window.innerWidth / 2;
@@ -137,6 +143,16 @@
 				renderer.setSize( window.innerWidth, window.innerHeight );
 				renderer.setAnimationLoop( animate );
 				renderer.setScissorTest( true );
+
+				composer = new EffectComposer( renderer );
+				// adding some passes
+				const renderPass = new RenderPass( sceneR, camera );
+				composer.addPass( renderPass );
+				const glitchPass = new GlitchPass();
+				composer.addPass( glitchPass );
+				const outputPass = new OutputPass()
+				composer.addPass( outputPass );
+
 				container.appendChild( renderer.domElement );
 
 				if ( isP3Context && window.matchMedia( '( color-gamut: p3 )' ).matches ) {
@@ -154,10 +170,10 @@
 
 				const path = 'textures/wide_gamut/logo_{colorSpace}.png';
 
-				textureL = await loader.loadAsync( path.replace( '{colorSpace}', 'srgb' ) );
+				textureL = await loader.loadAsync( path.replace( '{colorSpace}', 'p3' ) );
 				textureR = await loader.loadAsync( path.replace( '{colorSpace}', 'p3' ) );
 
-				textureL.colorSpace = THREE.SRGBColorSpace;
+				textureL.colorSpace = DisplayP3ColorSpace;
 				textureR.colorSpace = DisplayP3ColorSpace;
 
 				sceneL.background = THREE.TextureUtils.contain( textureL, window.innerWidth / window.innerHeight );
@@ -235,7 +251,7 @@
 				renderer.render( sceneL, camera );
 
 				renderer.setScissor( sliderPos, 0, window.innerWidth, window.innerHeight );
-				renderer.render( sceneR, camera );
+				composer.render( sceneR, camera );
 
 			}
 
